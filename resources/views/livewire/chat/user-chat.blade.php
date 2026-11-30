@@ -113,12 +113,13 @@
                             @if ($msg->hasAttachment())
                                 @if ($msg->isImage())
                                     <div class="mb-2 rounded-xl overflow-hidden border border-black/10 dark:border-white/10 cursor-pointer shadow-xs max-w-xs"
-                                        onclick="window.open('{{ $msg->attachment }}', '_blank')">
-                                        <img src="{{ $msg->attachment }}" alt="{{ $msg->attachment_name }}"
+                                        onclick="window.open('{{ route('messages.attachment', ['message' => $msg->id, 'inline' => 1]) }}', '_blank')">
+                                        <img src="{{ route('messages.attachment', ['message' => $msg->id, 'inline' => 1]) }}"
+                                            alt="{{ $msg->attachment_name }}"
                                             class="w-full max-h-64 object-cover hover:scale-102 transition duration-200">
                                     </div>
                                 @else
-                                    <a href="{{ $msg->attachment }}"
+                                    <a href="{{ route('messages.attachment', $msg->id) }}"
                                         download="{{ $msg->attachment_name ?? 'lampiran' }}"
                                         class="mb-2 flex items-center gap-2.5 p-2 rounded-xl {{ $isMe ? 'bg-white/15 hover:bg-white/25 text-white' : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100' }} border border-black/5 dark:border-white/5 transition group">
                                         <div

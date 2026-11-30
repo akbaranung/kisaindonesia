@@ -4,6 +4,8 @@ use App\Http\Controllers\Auth\SocialAuthController;
 use App\Http\Controllers\Author\ContractPdfController;
 use App\Http\Controllers\Duitku\DuitkuController;
 use App\Http\Controllers\StoryOgImageController;
+use App\Http\Controllers\MessageAttachmentController;
+
 use App\Livewire\PrivacyPolicy;
 use App\Http\Middleware\CheckMenuAccess;
 use App\Livewire\Admin\CoinPackageIndex;
@@ -113,6 +115,9 @@ Route::middleware(['auth'])->group(function () {
 
         return redirect('/')->with('success', 'Sampai jumpa lagi, Bro!');
     })->name('logout');
+
+    Route::get('/messages/{message}/attachment', MessageAttachmentController::class)
+        ->name('messages.attachment');
 
     Route::get('/profile', Profile::class)->name('profile');
     Route::get('/feed', FollowingFeed::class)->name('feed');
