@@ -245,27 +245,25 @@
                         <td>{{ $story->genre->name ?? 'Uncategorized' }}</td>
                     </tr>
                     <tr>
-                        <td style="padding: 3px 0; font-weight: bold;">Jumlah Bab Tersedia</td>
-                        <td>:</td>
-                        <td>{{ $story->chapters_count ?? $story->chapters()->count() }} Bab</td>
-                    </tr>
-                    <tr>
                         <td style="padding: 3px 0; font-weight: bold;">Durasi Kontrak</td>
                         <td>:</td>
                         <td><strong>{{ $contract->duration_years ?? 5 }} (lima) Tahun</strong></td>
                     </tr>
-                    @if($contract->signed_at)
-                    <tr>
-                        <td style="padding: 3px 0; font-weight: bold;">Periode Kontrak</td>
-                        <td>:</td>
-                        <td>
-                            @php
-                                $start = \Carbon\Carbon::parse($contract->signed_at);
-                                $end = $contract->expires_at ? \Carbon\Carbon::parse($contract->expires_at) : (clone $start)->addYears($contract->duration_years ?? 5);
-                            @endphp
-                            <strong>{{ $start->translatedFormat('d F Y') }} s/d {{ $end->translatedFormat('d F Y') }}</strong>
-                        </td>
-                    </tr>
+                    @if ($contract->signed_at)
+                        <tr>
+                            <td style="padding: 3px 0; font-weight: bold;">Periode Kontrak</td>
+                            <td>:</td>
+                            <td>
+                                @php
+                                    $start = \Carbon\Carbon::parse($contract->signed_at);
+                                    $end = $contract->expires_at
+                                        ? \Carbon\Carbon::parse($contract->expires_at)
+                                        : (clone $start)->addYears($contract->duration_years ?? 5);
+                                @endphp
+                                <strong>{{ $start->translatedFormat('d F Y') }} s/d
+                                    {{ $end->translatedFormat('d F Y') }}</strong>
+                            </td>
+                        </tr>
                     @endif
                     <tr>
                         <td style="padding: 3px 0; font-weight: bold;">Versi Kontrak</td>
@@ -391,9 +389,13 @@
     <h3>Pasal 14 • Jangka Waktu Perjanjian</h3>
     <ol>
         <li>Perjanjian ini berlaku sejak tanggal ditandatangani oleh PARA PIHAK.</li>
-        <li>Jangka waktu Perjanjian ini berlaku selama <strong>5 (lima) tahun</strong> terhitung sejak tanggal Perjanjian ini ditandatangani oleh PARA PIHAK ("Jangka Waktu Kontrak").</li>
-        <li>Setelah jangka waktu 5 (lima) tahun sebagaimana dimaksud pada ayat (2) berakhir, Perjanjian dapat diperpanjang atas dasar kesepakatan tertulis PARA PIHAK.</li>
-        <li>Apabila tidak terdapat kesepakatan tertulis mengenai perpanjangan sebagaimana dimaksud pada ayat (3), maka Perjanjian berakhir dengan sendirinya demi hukum tanpa mengurangi hak dan kewajiban PARA PIHAK yang telah timbul sebelum berakhirnya Perjanjian.</li>
+        <li>Jangka waktu Perjanjian ini berlaku selama <strong>5 (lima) tahun</strong> terhitung sejak tanggal
+            Perjanjian ini ditandatangani oleh PARA PIHAK ("Jangka Waktu Kontrak").</li>
+        <li>Setelah jangka waktu 5 (lima) tahun sebagaimana dimaksud pada ayat (2) berakhir, Perjanjian dapat
+            diperpanjang atas dasar kesepakatan tertulis PARA PIHAK.</li>
+        <li>Apabila tidak terdapat kesepakatan tertulis mengenai perpanjangan sebagaimana dimaksud pada ayat (3), maka
+            Perjanjian berakhir dengan sendirinya demi hukum tanpa mengurangi hak dan kewajiban PARA PIHAK yang telah
+            timbul sebelum berakhirnya Perjanjian.</li>
     </ol>
 
     <h3>Pasal 15 • Pengakhiran Perjanjian</h3>
@@ -412,7 +414,8 @@
     <ol>
         <li>Berakhirnya Perjanjian tidak menghapus hak dan kewajiban finansial yang telah timbul sebelumnya.
         </li>
-        <li>PIHAK PERTAMA wajib menghentikan publikasi baru atas Karya setelah masa kontrak 5 (lima) tahun habis, kecuali disepakati perpanjangan oleh PARA PIHAK.</li>
+        <li>PIHAK PERTAMA wajib menghentikan publikasi baru atas Karya setelah masa kontrak 5 (lima) tahun habis,
+            kecuali disepakati perpanjangan oleh PARA PIHAK.</li>
         <li>Hak Cipta sepenuhnya tetap berada di tangan PIHAK KEDUA.</li>
     </ol>
 
