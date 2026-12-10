@@ -88,7 +88,14 @@
                 </p>
             </div>
         </div>
-        <div class="flex gap-1">
+        <div class="flex items-center gap-1.5">
+            {{-- Tombol Toggle Mode Terang/Gelap --}}
+            <button onclick="toggleTheme()" type="button" aria-label="Toggle Dark Mode" title="Ganti Mode Terang/Gelap"
+                class="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition shrink-0">
+                <i class="fa-solid fa-moon hidden dark:block text-amber-300 text-sm"></i>
+                <i class="fa-solid fa-sun block dark:hidden text-amber-500 text-sm"></i>
+            </button>
+
             <select wire:model="status"
                 class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs rounded-xl px-2.5 py-1.5 font-semibold focus:outline-none focus:border-brand-500"
                 {{ $chapter->status === 'published' ? 'disabled' : '' }}>
@@ -98,7 +105,7 @@
 
             <button type="button" wire:click="saveChapter" @disabled($story->isChapterLocked()) wire:loading.attr="disabled"
                 wire:target="saveChapter"
-                class="px-4 py-1.5 bg-brand-500 hover:bg-brand-600 active:scale-95 text-white dark:text-slate-950 font-bold text-xs rounded-xl shadow-lg shadow-brand-500/20 transition flex items-center gap-1.5 disabled:opacity-50">
+                class="px-3.5 py-1.5 bg-brand-500 hover:bg-brand-600 active:scale-95 text-white dark:text-slate-950 font-bold text-xs rounded-xl shadow-lg shadow-brand-500/20 transition flex items-center gap-1.5 disabled:opacity-50 shrink-0">
                 <span wire:loading.remove wire:target="saveChapter"><i class="fas fa-save"></i></span>
                 <span wire:loading wire:target="saveChapter">Menyimpan...</span>
             </button>
@@ -228,9 +235,9 @@
                                         <div
                                             class="max-w-[80%] flex flex-col {{ $isRight ? 'items-end' : 'items-start' }}">
                                             <span
-                                                class="text-[10px] font-black text-slate-500 dark:text-slate-600 px-0.5 mb-0.5">{{ $char->name }}</span>
+                                                class="text-[10px] font-black text-slate-500 dark:text-slate-400 px-0.5 mb-0.5">{{ $char->name }}</span>
                                             @if (!$isRight && !empty($row['character_name']))
-                                                <span class="text-[10px] font-extrabold text-slate-400 mb-1 ml-1">
+                                                <span class="text-[10px] font-extrabold text-slate-500 dark:text-slate-400 mb-1 ml-1">
                                                     {{ $row['character_name'] }}
                                                 </span>
                                             @endif
@@ -252,15 +259,15 @@
                                         <div
                                             class="max-w-[80%] flex flex-col {{ $isRight ? 'items-end' : 'items-start' }}">
                                             <span
-                                                class="text-[10px] font-black text-slate-500 dark:text-slate-600 px-0.5 mb-0.5">{{ $char->name }}</span>
+                                                class="text-[10px] font-black text-slate-500 dark:text-slate-400 px-0.5 mb-0.5">{{ $char->name }}</span>
                                             @if (!$isRight && !empty($row['character_name']))
-                                                <span class="text-[10px] font-extrabold text-slate-400 mb-1 ml-1">
+                                                <span class="text-[10px] font-extrabold text-slate-500 dark:text-slate-400 mb-1 ml-1">
                                                     {{ $row['character_name'] }}
                                                 </span>
                                             @endif
 
                                             <div
-                                                class="p-3.5 px-4 rounded-2xl text-xs font-medium leading-relaxed shadow-2xs break-words {{ $isRight ? 'border border-brand-500 text-slate-950 rounded-br-xs' : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-bl-xs border border-slate-200/80 dark:border-slate-800' }}">
+                                                class="p-2.5 rounded-2xl text-xs font-medium leading-relaxed shadow-2xs break-words {{ $isRight ? 'bg-brand-500/10 dark:bg-brand-950/40 border border-brand-500 text-slate-800 dark:text-slate-100 rounded-br-xs' : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-bl-xs border border-slate-200/80 dark:border-slate-800' }}">
                                                 @if (isset($b['image_upload']) && $b['image_upload'])
                                                     <img src="{{ $b['image_upload']->temporaryUrl() }}"
                                                         class="max-w-[200px] sm:max-w-xs rounded-xl object-cover">
@@ -268,13 +275,11 @@
                                                     <img src="{{ Storage::url($b['image_url'] ?? $b['existing_image_url']) }}"
                                                         class="max-w-[200px] sm:max-w-xs rounded-xl object-cover">
                                                 @endif
-                                                <p class="whitespace-pre-line">
-                                                    @if (!empty($b['caption'] ?? $b['message']))
-                                                        <p
-                                                            class="p-2 text-xs text-slate-600 dark:text-slate-300 leading-normal">
-                                                            {{ $b['caption'] ?? $b['message'] }}</p>
-                                                    @endif
-                                                </p>
+                                                @if (!empty($b['caption'] ?? $b['message']))
+                                                    <p class="pt-2 px-1 text-xs text-slate-700 dark:text-slate-200 leading-normal whitespace-pre-line">
+                                                        {{ $b['caption'] ?? $b['message'] }}
+                                                    </p>
+                                                @endif
                                             </div>
                                         </div>
                                     </div>
@@ -724,7 +729,7 @@
                 x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
                 x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100"
                 x-transition:leave-end="opacity-0"
-                class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4"
+                class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 dark:bg-slate-950/80 backdrop-blur-sm p-4"
                 style="display: none;">
 
                 <div class="fixed inset-0" @click="showTypePicker = false"></div>
@@ -800,7 +805,7 @@
 
     <!-- MODAL LIVE MANAGEMENT KARAKTER -->
     @if ($isCharacterModalOpen)
-        <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-slate-950/80 backdrop-blur-sm p-4">
             <div
                 class="w-full max-w-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-2xl space-y-4">
 
@@ -824,7 +829,7 @@
                                 <img src="{{ Storage::url($char_existing_avatar) }}"
                                     class="w-full h-full object-cover">
                             @else
-                                <span class="text-lg"><i class="fas fa-camera"></i></span>
+                                <span class="text-lg text-slate-400 dark:text-slate-500"><i class="fas fa-camera"></i></span>
                             @endif
                             <input type="file" wire:model="char_avatar_upload" accept="image/*" class="hidden">
 
@@ -853,14 +858,14 @@
                             Chat Default</label>
                         <div class="grid grid-cols-2 gap-2">
                             <label
-                                class="flex items-center gap-1.5 p-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl cursor-pointer hover:border-slate-300 dark:hover:border-slate-600 transition {{ $char_position === 'left' ? 'border-brand-500 bg-brand-50 dark:bg-brand-500/10' : '' }}">
+                                class="flex items-center gap-1.5 p-2 border rounded-xl cursor-pointer transition {{ $char_position === 'left' ? 'border-brand-500 bg-brand-50 dark:bg-brand-500/10' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600' }}">
                                 <input type="radio" wire:model="char_position" value="left"
                                     class="text-brand-500 focus:ring-0">
                                 <span class="text-xs font-bold text-slate-700 dark:text-slate-200"><i
                                         class="fa-solid fa-caret-left"></i> Kiri</span>
                             </label>
                             <label
-                                class="flex items-center gap-1.5 p-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl cursor-pointer hover:border-slate-300 dark:hover:border-slate-600 transition {{ $char_position === 'right' ? 'border-brand-500 bg-brand-50 dark:bg-brand-500/10' : '' }}">
+                                class="flex items-center gap-1.5 p-2 border rounded-xl cursor-pointer transition {{ $char_position === 'right' ? 'border-brand-500 bg-brand-50 dark:bg-brand-500/10' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600' }}">
                                 <input type="radio" wire:model="char_position" value="right"
                                     class="text-brand-500 focus:ring-0">
                                 <span class="text-xs font-bold text-slate-700 dark:text-slate-200">Kanan <i
@@ -960,6 +965,7 @@
         border-color: #cbd5e1 !important;
         border-top-left-radius: 0.75rem;
         border-top-right-radius: 0.75rem;
+        transition: background-color 0.2s, border-color 0.2s;
     }
 
     .dark .ql-toolbar.ql-snow {
@@ -968,14 +974,17 @@
     }
 
     .ql-container.ql-snow {
+        background-color: #ffffff;
         border-color: #cbd5e1 !important;
         border-bottom-left-radius: 0.75rem;
         border-bottom-right-radius: 0.75rem;
         font-family: inherit;
         font-size: 0.875rem;
+        transition: background-color 0.2s, border-color 0.2s;
     }
 
     .dark .ql-container.ql-snow {
+        background-color: #0f172a;
         border-color: #1e293b !important;
     }
 
@@ -997,11 +1006,15 @@
     }
 
     .ql-snow .ql-stroke {
-        stroke: #64748b !important;
+        stroke: #475569 !important;
     }
 
     .dark .ql-snow .ql-stroke {
         stroke: #94a3b8 !important;
+    }
+
+    .ql-snow .ql-fill {
+        fill: #475569 !important;
     }
 
     .dark .ql-snow .ql-fill {
@@ -1009,37 +1022,142 @@
     }
 
     .ql-snow .ql-picker {
-        color: #64748b !important;
+        color: #475569 !important;
     }
 
     .dark .ql-snow .ql-picker {
         color: #94a3b8 !important;
     }
 
+    .ql-snow.ql-toolbar button:hover .ql-stroke,
+    .ql-snow.ql-toolbar button.ql-active .ql-stroke,
+    .ql-snow.ql-toolbar .ql-picker-label:hover .ql-stroke,
+    .ql-snow.ql-toolbar .ql-picker-label.ql-active .ql-stroke,
+    .ql-snow.ql-toolbar .ql-picker-item:hover .ql-stroke,
+    .ql-snow.ql-toolbar .ql-picker-item.ql-selected .ql-stroke {
+        stroke: #2ba8a6 !important;
+    }
+
+    .dark .ql-snow.ql-toolbar button:hover .ql-stroke,
+    .dark .ql-snow.ql-toolbar button.ql-active .ql-stroke,
+    .dark .ql-snow.ql-toolbar .ql-picker-label:hover .ql-stroke,
+    .dark .ql-snow.ql-toolbar .ql-picker-label.ql-active .ql-stroke,
+    .dark .ql-snow.ql-toolbar .ql-picker-item:hover .ql-stroke,
+    .dark .ql-snow.ql-toolbar .ql-picker-item.ql-selected .ql-stroke {
+        stroke: #38CAC8 !important;
+    }
+
+    .ql-snow.ql-toolbar button:hover .ql-fill,
+    .ql-snow.ql-toolbar button.ql-active .ql-fill {
+        fill: #2ba8a6 !important;
+    }
+
+    .dark .ql-snow.ql-toolbar button:hover .ql-fill,
+    .dark .ql-snow.ql-toolbar button.ql-active .ql-fill {
+        fill: #38CAC8 !important;
+    }
+
+    .ql-snow.ql-toolbar .ql-picker-label:hover,
+    .ql-snow.ql-toolbar .ql-picker-label.ql-active,
+    .ql-snow.ql-toolbar .ql-picker-item:hover,
+    .ql-snow.ql-toolbar .ql-picker-item.ql-selected {
+        color: #2ba8a6 !important;
+    }
+
+    .dark .ql-snow.ql-toolbar .ql-picker-label:hover,
+    .dark .ql-snow.ql-toolbar .ql-picker-label.ql-active,
+    .dark .ql-snow.ql-toolbar .ql-picker-item:hover,
+    .dark .ql-snow.ql-toolbar .ql-picker-item.ql-selected {
+        color: #38CAC8 !important;
+    }
+
     .ql-snow .ql-picker-options {
         background-color: #ffffff !important;
         border-color: #cbd5e1 !important;
+        color: #1e293b !important;
+        border-radius: 0.5rem;
     }
 
     .dark .ql-snow .ql-picker-options {
         background-color: #0f172a !important;
         border-color: #1e293b !important;
+        color: #e2e8f0 !important;
+    }
+
+    .ql-snow .ql-tooltip {
+        background-color: #ffffff !important;
+        border-color: #cbd5e1 !important;
+        color: #1e293b !important;
+        border-radius: 0.75rem;
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1) !important;
+    }
+
+    .dark .ql-snow .ql-tooltip {
+        background-color: #0f172a !important;
+        border-color: #1e293b !important;
+        color: #f1f5f9 !important;
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5) !important;
+    }
+
+    .ql-snow .ql-tooltip input[type=text] {
+        background-color: #f8fafc !important;
+        border-color: #cbd5e1 !important;
+        color: #1e293b !important;
+        border-radius: 0.5rem;
+    }
+
+    .dark .ql-snow .ql-tooltip input[type=text] {
+        background-color: #020617 !important;
+        border-color: #334155 !important;
+        color: #f1f5f9 !important;
+    }
+
+    .ql-snow .ql-tooltip a {
+        color: #2ba8a6 !important;
+    }
+
+    .dark .ql-snow .ql-tooltip a {
+        color: #38CAC8 !important;
+    }
+
+    .ql-editor blockquote {
+        border-left: 4px solid #cbd5e1 !important;
+        color: #475569;
+    }
+
+    .dark .ql-editor blockquote {
+        border-left: 4px solid #334155 !important;
+        color: #94a3b8;
+    }
+
+    .ql-editor pre.ql-syntax {
+        background-color: #f1f5f9 !important;
+        color: #0f172a !important;
+        border-radius: 0.5rem;
+    }
+
+    .dark .ql-editor pre.ql-syntax {
+        background-color: #020617 !important;
+        color: #e2e8f0 !important;
     }
 </style>
 
 <script>
     document.addEventListener('livewire:initialized', () => {
         Livewire.on('show-toast', (data) => {
+            const isDark = document.documentElement.classList.contains('dark');
             const Toast = Swal.mixin({
                 toast: true,
                 position: 'top-end',
                 showConfirmButton: false,
                 timer: 3000,
                 timerProgressBar: true,
-                background: '#0f172a',
-                color: '#f8fafc',
+                background: isDark ? '#0f172a' : '#ffffff',
+                color: isDark ? '#f8fafc' : '#0f172a',
                 customClass: {
-                    popup: 'border border-slate-800 rounded-xl shadow-2xl'
+                    popup: isDark
+                        ? 'border border-slate-800 rounded-xl shadow-2xl'
+                        : 'border border-slate-200 rounded-xl shadow-xl'
                 }
             });
 

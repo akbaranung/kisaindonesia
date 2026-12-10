@@ -38,15 +38,49 @@
 
     {{-- Fungsi Global untuk Toggle Theme / Mode Gelap & Terang --}}
     <script>
-        function toggleThemeAndUpdateUI() {
-            if (document.documentElement.classList.contains('dark')) {
+        function getTheme() {
+            return localStorage.theme || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        }
+
+        function syncThemeState() {
+            const currentTheme = getTheme();
+            if (currentTheme === 'dark') {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+            updateThemeUI();
+        }
+
+        function setTheme(mode) {
+            if (mode === 'dark') {
+                document.documentElement.classList.add('dark');
+                localStorage.theme = 'dark';
+            } else if (mode === 'light') {
                 document.documentElement.classList.remove('dark');
                 localStorage.theme = 'light';
             } else {
-                document.documentElement.classList.add('dark');
-                localStorage.theme = 'dark';
+                localStorage.removeItem('theme');
+                syncThemeState();
+                return;
             }
             updateThemeUI();
+            window.dispatchEvent(new CustomEvent('theme-changed', {
+                detail: {
+                    theme: mode
+                }
+            }));
+        }
+
+        function toggleTheme() {
+            const isDark = document.documentElement.classList.contains('dark');
+            const next = isDark ? 'light' : 'dark';
+            setTheme(next);
+            return next;
+        }
+
+        function toggleThemeAndUpdateUI() {
+            return toggleTheme();
         }
 
         function updateThemeUI() {
@@ -70,7 +104,11 @@
         }
 
         document.addEventListener('DOMContentLoaded', () => {
-            updateThemeUI();
+            syncThemeState();
+        });
+
+        document.addEventListener('livewire:navigated', () => {
+            syncThemeState();
         });
     </script>
 </body>
