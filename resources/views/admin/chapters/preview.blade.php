@@ -28,7 +28,7 @@
         <div
             class="p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs transition-colors">
             <div>
-                <span class="text-xs font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider block mb-1">
+                <span class="text-xs font-bold text-brand-600 dark:text-brand-400 uppercase tracking-wider block mb-1">
                     {{ $chapter->story->title ?? 'Cerita' }}
                 </span>
                 <h1 class="text-xl font-bold text-slate-900 dark:text-slate-100">
@@ -45,8 +45,8 @@
                 <button onclick="toggleTheme()" type="button" aria-label="Toggle Dark Mode"
                     title="Ganti Mode Terang/Gelap"
                     class="p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
-                    <i class="fa-solid fa-moon hidden dark:block text-amber-300 text-sm"></i>
-                    <i class="fa-solid fa-sun block dark:hidden text-amber-500 text-sm"></i>
+                    <i class="fa-solid fa-moon hidden dark:block text-brand-300 text-sm"></i>
+                    <i class="fa-solid fa-sun block dark:hidden text-brand-500 text-sm"></i>
                 </button>
 
                 <button type="button" onclick="window.close()"
@@ -108,17 +108,17 @@
 
                                 <div class="flex items-center justify-center my-2 w-full">
                                     <div
-                                        class="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl border text-xs font-bold shadow-2xs {{ $isMissed ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300' : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white' }}">
+                                        class="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl border text-xs font-bold shadow-2xs {{ $isMissed ? 'bg-brand-50 dark:bg-brand-950/50 border-brand-200 dark:border-brand-800/60 text-brand-700 dark:text-brand-300' : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white' }}">
 
                                         {{-- Icon Panggilan --}}
                                         @if ($isMissed)
-                                            <svg class="w-4 h-4 text-rose-500 shrink-0" fill="none"
+                                            <svg class="w-4 h-4 text-brand-500 shrink-0" fill="none"
                                                 stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
                                                     d="M16 8l-8 8m0-8l8 8M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
                                             </svg>
                                         @elseif($isOutgoing)
-                                            <svg class="w-4 h-4 text-amber-500 dark:text-amber-400 shrink-0"
+                                            <svg class="w-4 h-4 text-brand-500 dark:text-brand-400 shrink-0"
                                                 fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
                                                     d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
@@ -170,7 +170,7 @@
                                         @endif
 
                                         <div
-                                            class="p-1.5 rounded-2xl text-xs font-medium leading-relaxed shadow-2xs break-words {{ $isRight ? 'bg-amber-500 text-slate-950 rounded-br-xs' : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-bl-xs border border-slate-200/80 dark:border-slate-700' }}">
+                                            class="p-1.5 rounded-2xl text-xs font-medium leading-relaxed shadow-2xs break-words {{ $isRight ? 'bg-brand-500 text-slate-950 rounded-br-xs' : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-bl-xs border border-slate-200/80 dark:border-slate-700' }}">
                                             @php
                                                 $rawImg = $row['image_url'] ?? ($row['existing_image_url'] ?? '');
                                                 if (!empty($rawImg)) {
@@ -219,7 +219,7 @@
                                         @endif
 
                                         <div
-                                            class="p-3.5 px-4 rounded-2xl text-xs font-medium leading-relaxed shadow-2xs break-words {{ $isRight ? 'bg-amber-500 text-slate-950 rounded-br-xs' : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-bl-xs border border-slate-200/80 dark:border-slate-700' }}">
+                                            class="p-3.5 px-4 rounded-2xl text-xs font-medium leading-relaxed shadow-2xs break-words {{ $isRight ? 'bg-brand-500 text-slate-950 rounded-br-xs' : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-bl-xs border border-slate-200/80 dark:border-slate-700' }}">
                                             <p class="whitespace-pre-line">{{ $row['message'] ?? '' }}</p>
                                         </div>
                                     </div>
