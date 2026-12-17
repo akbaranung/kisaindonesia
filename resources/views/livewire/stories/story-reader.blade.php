@@ -473,96 +473,113 @@
             </div>
         @else
             {{-- KONTEN TERBUKA --}}
+            @php
+                // Background cover chapter (dipakai oleh tipe regular & chat)
+                $chatBgUrl = $chapter->cover_path
+                    ? (\Illuminate\Support\Str::startsWith($chapter->cover_path, ['http://', 'https://'])
+                        ? $chapter->cover_path
+                        : asset('storage/' . $chapter->cover_path))
+                    : null;
+            @endphp
+
             @if ($chapter->type === 'regular')
                 {{-- KONTEN REGULAR --}}
+                @php $hasCover = (bool) $chatBgUrl; @endphp
                 <div
-                    class="p-4 sm:p-6 md:p-8 pb-10 flex-1 flex flex-col w-full bg-white dark:bg-slate-900 rounded-2xl transition-colors shadow-2xs mb-20 min-h-[calc(100dvh-7.5rem)]">
+                    class="relative flex-1 flex flex-col w-full rounded-2xl overflow-clip transition-colors shadow-2xs mb-20 min-h-[calc(100dvh-7.5rem)] {{ $hasCover ? 'bg-slate-900' : 'bg-white dark:bg-slate-900' }}">
 
-                    {{-- Header Judul Bab di Konten Bacaan --}}
-                    <div class="mb-6 pb-4 border-b border-slate-100 dark:border-slate-800">
-                        <span
-                            class="text-[11px] font-black tracking-wider text-brand-600 dark:text-brand-400 uppercase">
-                            Bab {{ $chapter->order_number }}
-                        </span>
-                        <h2
-                            class="text-base sm:text-xl font-black text-slate-900 dark:text-slate-100 mt-1 leading-snug">
-                            {{ $chapter->title }}
-                        </h2>
-                        @if ($chapter->word_count)
-                            <p
-                                class="text-[11px] text-slate-400 dark:text-slate-500 font-medium mt-1 flex items-center gap-2">
-                                <span><i class="fa-regular fa-clock mr-1"></i> ±
-                                    {{ max(1, ceil($chapter->word_count / 150)) }} menit baca</span>
-                                <span>•</span>
-                                <span>{{ number_format($chapter->word_count) }} kata</span>
-                            </p>
-                        @endif
-                    </div>
+                    {{-- Layer background cover: sticky setinggi layar agar gambar tidak melar
+                         walaupun teks bab sangat panjang --}}
+                    @if ($hasCover)
+                        <div aria-hidden="true" style="background-image: url('{{ $chatBgUrl }}');"
+                            class="sticky top-0 w-full h-[100dvh] -mb-[100dvh] shrink-0 bg-cover bg-center bg-no-repeat bg-slate-700 bg-blend-multiply pointer-events-none">
+                        </div>
+                    @endif
 
-                    {{-- Konten Teks Novel / Puisi --}}
-                    <div :class="fontSize"
-                        class="prose prose-slate dark:prose-invert max-w-none text-slate-800 dark:text-slate-200 leading-relaxed md:leading-loose prose-p:text-[inherit] prose-p:my-5 prose-headings:text-slate-900 dark:prose-headings:text-slate-100 prose-headings:font-black prose-strong:font-black prose-strong:text-slate-900 dark:prose-strong:text-white prose-ul:list-disc prose-ol:list-decimal prose-li:my-1 break-words transition-all duration-150 text-justify">
-                        {!! $regularContent !!}
-                    </div>
-
-                    {{-- Navigasi Bab Sebelumnya & Berikutnya --}}
                     <div
-                        class="flex items-center justify-between mt-12 pt-6 border-t border-slate-100 dark:border-slate-800 gap-3">
-                        @if ($prevSlug)
-                            <a href="{{ route('stories.chapter.read', [$story->slug, $prevSlug]) }}" wire:navigate
-                                class="flex-1 max-w-[170px] p-2.5 px-4 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold rounded-xl transition text-center flex items-center justify-center gap-1.5">
-                                <i class="fa-solid fa-arrow-left text-[10px]"></i>
-                                <span>Bab Sebelumnya</span>
-                            </a>
-                        @else
-                            <div></div>
-                        @endif
+                        class="relative p-4 sm:p-6 md:p-8 pb-10 flex-1 flex flex-col w-full {{ $hasCover ? '[text-shadow:0_1px_3px_rgb(0_0_0/0.7)]' : '' }}">
 
-                        @if ($nextSlug)
-                            <a href="{{ route('stories.chapter.read', [$story->slug, $nextSlug]) }}" wire:navigate
-                                class="flex-1 max-w-[170px] p-2.5 px-4 bg-slate-900 dark:bg-brand-600 hover:bg-slate-800 dark:hover:bg-brand-500 text-white text-xs font-black rounded-xl shadow-xs transition text-center flex items-center justify-center gap-1.5 active:scale-95">
-                                <span>Bab Berikutnya</span>
-                                <i class="fa-solid fa-arrow-right text-[10px]"></i>
-                            </a>
-                        @endif
-                    </div>
-
-                    {{-- Area Komentar dengan x-ref agar shortcut header berfungsi --}}
-                    <div x-ref="commentSection" class="mt-8 pt-6 border-t border-slate-100 dark:border-slate-800">
+                        {{-- Header Judul Bab di Konten Bacaan --}}
                         <div
-                            class="flex items-center justify-between gap-3 pb-3.5 mb-3.5 border-b border-slate-100 dark:border-slate-800">
-                            <div class="flex items-center gap-2">
-                                <i class="fa-regular fa-comments text-brand-500 text-base"></i>
-                                <span class="text-xs font-black text-slate-900 dark:text-slate-100">Komentar
-                                    Pembaca</span>
-                                @php $regCCount = $chapter->comments()->count(); @endphp
-                                @if ($regCCount > 0)
-                                    <span
-                                        class="px-2 py-0.5 text-[10px] font-bold bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 rounded-full">
-                                        {{ $regCCount }}
-                                    </span>
-                                @endif
-                            </div>
-
-                            <button type="button" @click="scrollToTop()"
-                                class="px-3 py-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition flex items-center gap-1.5 active:scale-95">
-                                <i class="fa-solid fa-arrow-up text-[10px]"></i>
-                                <span>Ke Atas</span>
-                            </button>
+                            class="mb-6 pb-4 border-b {{ $hasCover ? 'border-white/20' : 'border-slate-100 dark:border-slate-800' }}">
+                            <span
+                                class="text-[11px] font-black tracking-wider uppercase {{ $hasCover ? 'text-brand-300' : 'text-brand-600 dark:text-brand-400' }}">
+                                Bab {{ $chapter->order_number }}
+                            </span>
+                            <h2
+                                class="text-base sm:text-xl font-black mt-1 leading-snug {{ $hasCover ? 'text-white' : 'text-slate-900 dark:text-slate-100' }}">
+                                {{ $chapter->title }}
+                            </h2>
+                            @if ($chapter->word_count)
+                                <p
+                                    class="text-[11px] {{ $hasCover ? 'text-slate-200' : 'text-slate-400 dark:text-slate-500' }} font-medium mt-1 flex items-center gap-2">
+                                    <span><i class="fa-regular fa-clock mr-1"></i> ±
+                                        {{ max(1, ceil($chapter->word_count / 150)) }} menit baca</span>
+                                    <span>•</span>
+                                    <span>{{ number_format($chapter->word_count) }} kata</span>
+                                </p>
+                            @endif
                         </div>
 
-                        <livewire:story.chapter.chapter-comments :chapter="$chapter" />
+                        {{-- Konten Teks Novel / Puisi --}}
+                        <div :class="fontSize"
+                            class="prose prose-slate max-w-none leading-relaxed md:leading-loose prose-p:text-[inherit] prose-p:my-5 prose-headings:font-black prose-strong:font-black {{ $hasCover ? 'prose-invert text-white prose-headings:text-white prose-strong:text-white' : 'dark:prose-invert text-slate-800 dark:text-slate-200 prose-headings:text-slate-900 dark:prose-headings:text-slate-100 prose-strong:text-slate-900 dark:prose-strong:text-white' }} prose-ul:list-disc prose-ol:list-decimal prose-li:my-1 break-words transition-all duration-150 text-justify">
+                            {!! $regularContent !!}
+                        </div>
+
+                        {{-- Navigasi Bab Sebelumnya & Berikutnya --}}
+                        <div
+                            class="flex items-center justify-between mt-12 pt-6 border-t {{ $hasCover ? 'border-white/20' : 'border-slate-100 dark:border-slate-800' }} gap-3 [text-shadow:none]">
+                            @if ($prevSlug)
+                                <a href="{{ route('stories.chapter.read', [$story->slug, $prevSlug]) }}" wire:navigate
+                                    class="flex-1 max-w-[170px] p-2.5 px-4 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold rounded-xl transition text-center flex items-center justify-center gap-1.5">
+                                    <i class="fa-solid fa-arrow-left text-[10px]"></i>
+                                    <span>Bab Sebelumnya</span>
+                                </a>
+                            @else
+                                <div></div>
+                            @endif
+
+                            @if ($nextSlug)
+                                <a href="{{ route('stories.chapter.read', [$story->slug, $nextSlug]) }}" wire:navigate
+                                    class="flex-1 max-w-[170px] p-2.5 px-4 bg-slate-900 dark:bg-brand-600 hover:bg-slate-800 dark:hover:bg-brand-500 text-white text-xs font-black rounded-xl shadow-xs transition text-center flex items-center justify-center gap-1.5 active:scale-95">
+                                    <span>Bab Berikutnya</span>
+                                    <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                                </a>
+                            @endif
+                        </div>
+
+                        {{-- Area Komentar dengan x-ref agar shortcut header berfungsi --}}
+                        <div x-ref="commentSection"
+                            class="mt-8 {{ $hasCover ? 'p-4 bg-white dark:bg-slate-900 rounded-2xl shadow-md [text-shadow:none]' : 'pt-6 border-t border-slate-100 dark:border-slate-800' }}">
+                            <div
+                                class="flex items-center justify-between gap-3 pb-3.5 mb-3.5 border-b border-slate-100 dark:border-slate-800">
+                                <div class="flex items-center gap-2">
+                                    <i class="fa-regular fa-comments text-brand-500 text-base"></i>
+                                    <span class="text-xs font-black text-slate-900 dark:text-slate-100">Komentar
+                                        Pembaca</span>
+                                    @php $regCCount = $chapter->comments()->count(); @endphp
+                                    @if ($regCCount > 0)
+                                        <span
+                                            class="px-2 py-0.5 text-[10px] font-bold bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 rounded-full">
+                                            {{ $regCCount }}
+                                        </span>
+                                    @endif
+                                </div>
+
+                                <button type="button" @click="scrollToTop()"
+                                    class="px-3 py-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition flex items-center gap-1.5 active:scale-95">
+                                    <i class="fa-solid fa-arrow-up text-[10px]"></i>
+                                    <span>Ke Atas</span>
+                                </button>
+                            </div>
+
+                            <livewire:story.chapter.chapter-comments :chapter="$chapter" />
+                        </div>
                     </div>
                 </div>
             @else
                 {{-- KONTEN CHAT FIC --}}
-                @php
-                    $chatBgUrl = $chapter->cover_path
-                        ? (\Illuminate\Support\Str::startsWith($chapter->cover_path, ['http://', 'https://'])
-                            ? $chapter->cover_path
-                            : asset('storage/' . $chapter->cover_path))
-                        : null;
-                @endphp
 
                 <div class="flex-1 flex flex-col w-full gap-2 sm:gap-3">
 

@@ -65,11 +65,160 @@
             });
         }
     },
+    // ================= AUTOSAVE =================
+    // Simpan otomatis tiap ~15 detik HANYA jika ada perubahan.
+    // Memanggil $wire.autoSave() (method #[Renderless]) sehingga halaman
+    // tidak di-render ulang / reload, dan kursor user tidak terganggu.
+    autosaveMs: 15000,
+    autosaveTimer: null,
+    autosaveLocked: {{ $story->isChapterLocked() ? 'true' : 'false' }},
+    autosavePublished: {{ $chapter->status === 'published' ? 'true' : 'false' }},
+    isDirty: false,
+    isAutoSaving: false,
+    autosaveState: 'idle', // idle | dirty | saving | saved | error | skipped | offline
+    lastSavedAt: '',
+    autosaveCleanups: [],
+
+    initAutosave() {
+        if (this.autosaveLocked) return;
+        // Autosave hanya untuk bab draft
+        if (this.autosavePublished) { this.autosaveState = 'disabled'; return; }
+        const root = this.$el;
+
+        const markDirty = (e) => {
+            // Abaikan input yang bukan isi bab (status, input bubble yang belum dikirim, modal tokoh)
+            if (e && e.target && e.target.closest && e.target.closest('[data-no-autosave]')) return;
+            this.isDirty = true;
+            if (!this.isAutoSaving) this.autosaveState = 'dirty';
+        };
+
+        const listen = (target, evt, fn) => {
+            target.addEventListener(evt, fn);
+            this.autosaveCleanups.push(() => target.removeEventListener(evt, fn));
+        };
+
+        // Judul bab, cover, dll.
+        listen(root, 'input', markDirty);
+        listen(root, 'change', markDirty);
+        // Isi Quill (dikirim dari handler text-change)
+        listen(window, 'chapter-content-changed', () => markDirty());
+
+        // Simpan manual (tombol Simpan) berhasil -> dikirim server lewat $this->dispatch('chapter-saved')
+        listen(window, 'chapter-saved', () => {
+            this.isDirty = false;
+            this.autosaveState = 'saved';
+            this.lastSavedAt = this.nowLabel();
+            // Jika bab baru saja dipublish, autosave berhenti
+            if (this.$wire.status === 'published') {
+                this.autosavePublished = true;
+                clearInterval(this.autosaveTimer);
+                this.autosaveState = 'disabled';
+            }
+        });
+
+        // Aksi Livewire yang mengubah isi bab (simpan/hapus bubble, hapus cover, dll.)
+        if (window.Livewire && typeof Livewire.hook === 'function') {
+            const ignored = ['autoSave', 'saveChapter', '$set', '$refresh', 'editBubble', 'startInsertAfter',
+                'cancelInsert', 'resetBubbleForm', 'removeImagePreview', 'saveQuickCharacter'
+            ];
+            const off = Livewire.hook('commit', ({ component, commit, succeed }) => {
+                if (!component || component.id !== this.$wire.$id) return;
+                const calls = (commit.calls || []).map(c => c.method);
+                if (calls.length === 0 || calls.includes('autoSave')) return;
+
+                const changesContent = calls.some(m =>
+                    !ignored.includes(m) && !m.startsWith('_') && !m.startsWith('open') && !m.startsWith('close'));
+                if (changesContent) succeed(() => markDirty());
+            });
+            if (typeof off === 'function') this.autosaveCleanups.push(off);
+        }
+
+        this.autosaveTimer = setInterval(() => this.runAutosave(), this.autosaveMs);
+
+        // Simpan juga saat user pindah tab / menutup aplikasi (best effort)
+        listen(document, 'visibilitychange', () => {
+            if (document.visibilityState === 'hidden') this.runAutosave();
+        });
+        listen(window, 'online', () => this.runAutosave());
+    },
+
+    async runAutosave() {
+        if (this.autosaveLocked || this.autosavePublished || !this.isDirty || this.isAutoSaving) return;
+        if (!navigator.onLine) { this.autosaveState = 'offline'; return; }
+
+        this.isAutoSaving = true;
+        this.autosaveState = 'saving';
+        // Reset lebih dulu: perubahan yang terjadi SELAMA request akan menandai dirty lagi
+        this.isDirty = false;
+
+        try {
+            // Pastikan isi Quill terbaru ikut terkirim
+            if (document.getElementById('editor') && window.quillEditor) {
+                this.$wire.set('regularContent', window.quillEditor.root.innerHTML, false);
+            }
+
+            const res = await this.$wire.autoSave();
+
+            if (res && res.ok) {
+                this.lastSavedAt = this.nowLabel();
+                this.autosaveState = this.isDirty ? 'dirty' : 'saved';
+            } else {
+                const reason = res ? res.reason : 'error';
+                if (reason === 'locked' || reason === 'published') {
+                    // Berhenti permanen untuk halaman ini
+                    if (reason === 'locked') this.autosaveLocked = true;
+                    if (reason === 'published') this.autosavePublished = true;
+                    clearInterval(this.autosaveTimer);
+                    this.autosaveState = 'disabled';
+                } else {
+                    this.isDirty = true;
+                    this.autosaveState = reason === 'empty_title' ? 'skipped' : 'error';
+                }
+            }
+        } catch (e) {
+            this.isDirty = true;
+            this.autosaveState = 'error';
+        } finally {
+            this.isAutoSaving = false;
+        }
+    },
+
+    nowLabel() {
+        return new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    },
+
+    autosaveLabel() {
+        switch (this.autosaveState) {
+            case 'saving':
+                return 'Menyimpan otomatis…';
+            case 'saved':
+                return 'Tersimpan otomatis ' + this.lastSavedAt;
+            case 'dirty':
+                return 'Ada perubahan belum tersimpan';
+            case 'skipped':
+                return 'Isi judul bab agar bisa autosave';
+            case 'offline':
+                return 'Offline, autosave menunggu koneksi';
+            case 'error':
+                return 'Autosave gagal, dicoba lagi';
+            case 'disabled':
+                return this.autosavePublished ?
+                    'Bab sudah terbit, simpan manual' :
+                    'Autosave nonaktif';
+            default:
+                return '';
+        }
+    },
+
     destroy() {
+        clearInterval(this.autosaveTimer);
+        this.autosaveCleanups.forEach(fn => { try { fn(); } catch (e) {} });
+        this.autosaveCleanups = [];
         document.documentElement.style.overscrollBehaviorY = this.prevHtmlOverscroll;
         document.body.style.overscrollBehaviorY = this.prevBodyOverscroll;
     }
-}" x-init="initPtrGuard()"
+}" x-init="initPtrGuard();
+initAutosave()"
     class="fixed inset-0 z-40 flex w-full flex-col overscroll-none bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased overflow-hidden transition-colors duration-200">
     <header
         class="h-14 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 flex items-center justify-between shrink-0 z-20">
@@ -86,6 +235,24 @@
                 <p class="text-[10px] text-brand-600 dark:text-brand-400 font-semibold truncate">
                     ⚡ {{ number_format($this->calculateWordCount()) }} Kata • {{ ucfirst($type) }}
                 </p>
+                {{-- Indikator Autosave --}}
+                <div wire:ignore>
+                    <p x-show="autosaveState !== 'idle'" x-cloak
+                        :class="{
+                            'text-slate-400 dark:text-slate-500': autosaveState === 'saving' ||
+                                autosaveState === 'dirty',
+                            'text-emerald-600 dark:text-emerald-400': autosaveState === 'saved',
+                            'text-amber-600 dark:text-amber-400': autosaveState === 'skipped' ||
+                                autosaveState === 'offline',
+                            'text-slate-400 dark:text-slate-500 italic': autosaveState === 'disabled',
+                            'text-rose-500 dark:text-rose-400': autosaveState === 'error'
+                        }"
+                        class="text-[9px] font-semibold truncate flex items-center gap-1 mt-0.5">
+                        <i x-show="autosaveState === 'saving'" class="fa-solid fa-rotate animate-spin"></i>
+                        <i x-show="autosaveState === 'saved'" class="fa-solid fa-cloud-arrow-up"></i>
+                        <span x-text="autosaveLabel()"></span>
+                    </p>
+                </div>
             </div>
         </div>
         <div class="flex items-center gap-1.5">
@@ -96,7 +263,7 @@
                 <i class="fa-solid fa-sun block dark:hidden text-amber-500 text-sm"></i>
             </button>
 
-            <select wire:model="status"
+            <select wire:model="status" data-no-autosave
                 class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs rounded-xl px-2.5 py-1.5 font-semibold focus:outline-none focus:border-brand-500"
                 {{ $chapter->status === 'published' ? 'disabled' : '' }}>
                 <option value="draft" {{ $chapter->status === 'published' ? 'disabled' : '' }}>Draft</option>
@@ -237,7 +404,8 @@
                                             <span
                                                 class="text-[10px] font-black text-slate-500 dark:text-slate-400 px-0.5 mb-0.5">{{ $char->name }}</span>
                                             @if (!$isRight && !empty($row['character_name']))
-                                                <span class="text-[10px] font-extrabold text-slate-500 dark:text-slate-400 mb-1 ml-1">
+                                                <span
+                                                    class="text-[10px] font-extrabold text-slate-500 dark:text-slate-400 mb-1 ml-1">
                                                     {{ $row['character_name'] }}
                                                 </span>
                                             @endif
@@ -261,7 +429,8 @@
                                             <span
                                                 class="text-[10px] font-black text-slate-500 dark:text-slate-400 px-0.5 mb-0.5">{{ $char->name }}</span>
                                             @if (!$isRight && !empty($row['character_name']))
-                                                <span class="text-[10px] font-extrabold text-slate-500 dark:text-slate-400 mb-1 ml-1">
+                                                <span
+                                                    class="text-[10px] font-extrabold text-slate-500 dark:text-slate-400 mb-1 ml-1">
                                                     {{ $row['character_name'] }}
                                                 </span>
                                             @endif
@@ -276,7 +445,8 @@
                                                         class="max-w-[200px] sm:max-w-xs rounded-xl object-cover">
                                                 @endif
                                                 @if (!empty($b['caption'] ?? $b['message']))
-                                                    <p class="pt-2 px-1 text-xs text-slate-700 dark:text-slate-200 leading-normal whitespace-pre-line">
+                                                    <p
+                                                        class="pt-2 px-1 text-xs text-slate-700 dark:text-slate-200 leading-normal whitespace-pre-line">
                                                         {{ $b['caption'] ?? $b['message'] }}
                                                     </p>
                                                 @endif
@@ -431,6 +601,7 @@
                                 window.quillEditor.on('text-change', () => {
                                     let html = window.quillEditor.root.innerHTML;
                                     $wire.set('regularContent', html, false);
+                                    window.dispatchEvent(new CustomEvent('chapter-content-changed'));
                                 });
                     
                                 const q = window.quillEditor;
@@ -533,7 +704,7 @@
     </div>
 
     @if ($type === 'chat')
-        <div x-data="{ showTypePicker: false }"
+        <div x-data="{ showTypePicker: false }" data-no-autosave
             class="shrink-0 p-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800">
 
             @if ($message_type !== 'center_text')
@@ -805,7 +976,8 @@
 
     <!-- MODAL LIVE MANAGEMENT KARAKTER -->
     @if ($isCharacterModalOpen)
-        <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-slate-950/80 backdrop-blur-sm p-4">
+        <div data-no-autosave
+            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-slate-950/80 backdrop-blur-sm p-4">
             <div
                 class="w-full max-w-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-2xl space-y-4">
 
@@ -829,7 +1001,8 @@
                                 <img src="{{ Storage::url($char_existing_avatar) }}"
                                     class="w-full h-full object-cover">
                             @else
-                                <span class="text-lg text-slate-400 dark:text-slate-500"><i class="fas fa-camera"></i></span>
+                                <span class="text-lg text-slate-400 dark:text-slate-500"><i
+                                        class="fas fa-camera"></i></span>
                             @endif
                             <input type="file" wire:model="char_avatar_upload" accept="image/*" class="hidden">
 
@@ -1155,9 +1328,9 @@
                 background: isDark ? '#0f172a' : '#ffffff',
                 color: isDark ? '#f8fafc' : '#0f172a',
                 customClass: {
-                    popup: isDark
-                        ? 'border border-slate-800 rounded-xl shadow-2xl'
-                        : 'border border-slate-200 rounded-xl shadow-xl'
+                    popup: isDark ?
+                        'border border-slate-800 rounded-xl shadow-2xl' :
+                        'border border-slate-200 rounded-xl shadow-xl'
                 }
             });
 

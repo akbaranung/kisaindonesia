@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Livewire\Attributes\Renderless;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 use Illuminate\Support\Str;
@@ -402,46 +403,10 @@ class ChapterEditor extends Component
                 $this->chapter_cover_upload = null;
             }
 
-            foreach ($this->bubbles as $index => &$bubble) {
-                if (($bubble['message_type'] ?? '') === 'image') {
-                    // Jika ada file temporary yang diunggah
-                    if (isset($bubble['image_upload']) && $bubble['image_upload']) {
-                        // Simpan permanen ke disk public
-                        $path = $bubble['image_upload']->store("chat-fic/story_{$this->story->id}", 'public');
+            // Simpan permanen gambar bubble & hapus gambar lama yang ditandai
+            $this->persistBubbleImages();
 
-                        // Set path permanen
-                        $bubble['image_url'] = $path;
-                    } else {
-                        // Tetap gunakan path permanen yang sudah ada
-                        $bubble['image_url'] = $bubble['existing_image_url'] ?? ($bubble['image_url'] ?? null);
-                    }
-
-                    // Bersihkan properti temporary agar file JSON tidak membengkak
-                    unset($bubble['image_upload']);
-                    unset($bubble['existing_image_url']);
-                }
-            }
-            unset($bubble); // Unset reference
-
-            // B. Hapus Fisik Gambar Lama yang Ditandai untuk Dihapus
-            foreach ($this->imagesToDelete as $oldImagePath) {
-                if ($oldImagePath && Storage::disk('public')->exists($oldImagePath)) {
-                    Storage::disk('public')->delete($oldImagePath);
-                }
-            }
-
-            $this->imagesToDelete = [];
-
-            // Jika judul tidak berubah saat edit, gunakan slug yang sudah ada
-            if ($this->chapter->title === $this->title) {
-                $slug = $this->chapter->slug;
-            } else {
-                $slug = Str::slug($this->title);
-                $count = Chapter::where('slug', 'LIKE', $slug . '%')->where('id', '!=', $this->chapter->id)->count();
-                if ($count > 0) {
-                    $slug = $slug . '-' . ($count + 1);
-                }
-            }
+            $slug = $this->resolveSlug();
 
             $wasPublished = $this->chapter->status === 'published';
 
@@ -478,11 +443,105 @@ class ChapterEditor extends Component
                 }
             }
 
+            // Beri tahu autosave di browser bahwa semua perubahan sudah tersimpan
+            $this->dispatch('chapter-saved');
             $this->dispatch('show-toast', type: 'success', message: 'Seluruh perubahan bab berhasil disimpan!');
         } catch (\Throwable $th) {
             Log::error('Error saveChapter: ' . $th->getMessage());
             $this->dispatch('show-toast', type: 'error', message: 'Gagal menyimpan bab: ' . $th->getMessage());
         }
+    }
+
+    /**
+     * Autosave dipanggil dari browser tiap ~15 detik jika ada perubahan.
+     *
+     * #[Renderless]: komponen TIDAK di-render ulang, jadi tidak ada reload/kedip,
+     * kursor & editor Quill tidak terganggu. Tidak ada toast/flash message.
+     *
+     * Sengaja hanya untuk bab DRAFT: bab yang sudah terbit tetap lewat tombol
+     * Simpan supaya pembaca tidak melihat editan setengah jadi dan validasi
+     * jumlah kata tetap berlaku.
+     */
+    #[Renderless]
+    public function autoSave(): array
+    {
+        try {
+            if ($this->story->fresh()->isChapterLocked()) {
+                return ['ok' => false, 'reason' => 'locked'];
+            }
+
+            $this->chapter->refresh();
+            if ($this->chapter->status === 'published') {
+                return ['ok' => false, 'reason' => 'published'];
+            }
+
+            // Tanpa $this->validate(): error tidak boleh muncul di tengah user menulis
+            if (blank(trim($this->title))) {
+                return ['ok' => false, 'reason' => 'empty_title'];
+            }
+
+            $this->persistBubbleImages();
+
+            // Status & cover TIDAK disentuh (cover tetap lewat tombol Simpan)
+            $this->chapter->update([
+                'title'      => trim($this->title),
+                'slug'       => $this->resolveSlug(),
+                'word_count' => $this->calculateWordCount(),
+                'is_premium' => $this->story->monetization_type === 'premium' && $this->orderNumber > 5,
+                'bean_price' => $this->calculateKisaBean(),
+            ]);
+
+            $this->saveChapterFile();
+
+            return ['ok' => true, 'words' => $this->calculateWordCount()];
+        } catch (\Throwable $th) {
+            Log::error('Error autoSave: ' . $th->getMessage());
+            return ['ok' => false, 'reason' => 'error'];
+        }
+    }
+
+    /**
+     * Pindahkan gambar bubble dari upload temporary ke disk public,
+     * lalu hapus file gambar lama yang sudah ditandai untuk dihapus.
+     * Dipakai oleh saveChapter() dan autoSave().
+     */
+    private function persistBubbleImages(): void
+    {
+        foreach ($this->bubbles as &$bubble) {
+            if (($bubble['message_type'] ?? '') === 'image') {
+                if (isset($bubble['image_upload']) && $bubble['image_upload']) {
+                    $bubble['image_url'] = $bubble['image_upload']->store("chat-fic/story_{$this->story->id}", 'public');
+                } else {
+                    $bubble['image_url'] = $bubble['existing_image_url'] ?? ($bubble['image_url'] ?? null);
+                }
+
+                // Bersihkan properti temporary agar file JSON tidak membengkak
+                unset($bubble['image_upload'], $bubble['existing_image_url']);
+            }
+        }
+        unset($bubble);
+
+        foreach ($this->imagesToDelete as $oldImagePath) {
+            if ($oldImagePath && Storage::disk('public')->exists($oldImagePath)) {
+                Storage::disk('public')->delete($oldImagePath);
+            }
+        }
+        $this->imagesToDelete = [];
+    }
+
+    /**
+     * Slug tetap jika judul tidak berubah; jika berubah buat slug baru yang unik.
+     */
+    private function resolveSlug(): string
+    {
+        if ($this->chapter->title === trim($this->title) && $this->chapter->slug) {
+            return $this->chapter->slug;
+        }
+
+        $slug = Str::slug($this->title);
+        $count = Chapter::where('slug', 'LIKE', $slug . '%')->where('id', '!=', $this->chapter->id)->count();
+
+        return $count > 0 ? $slug . '-' . ($count + 1) : $slug;
     }
 
     private function saveChapterFile(): bool
