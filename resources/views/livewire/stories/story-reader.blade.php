@@ -486,15 +486,15 @@
                 {{-- KONTEN REGULAR --}}
                 @php $hasCover = (bool) $chatBgUrl; @endphp
                 <div
-                    class="relative flex-1 flex flex-col w-full rounded-2xl overflow-clip transition-colors shadow-2xs mb-20 min-h-[calc(100dvh-7.5rem)] {{ $hasCover ? 'bg-[#28301C]' : 'bg-white dark:bg-slate-900' }}">
+                    class="relative flex-1 flex flex-col w-full rounded-2xl overflow-clip transition-colors shadow-2xs mb-20 min-h-[calc(100dvh-7.5rem)] {{ $hasCover ? 'bg-[#494848]' : 'bg-white dark:bg-slate-900' }}">
 
                     {{-- Layer background cover: sticky setinggi layar agar gambar tidak melar
                          walaupun teks bab sangat panjang --}}
                     @if ($hasCover)
                         <div aria-hidden="true" style="background-image: url('{{ $chatBgUrl }}');"
                             class="sticky top-0 w-full h-[100dvh] -mb-[100dvh] shrink-0 bg-cover bg-center bg-no-repeat pointer-events-none">
-                            {{-- Backdrop warna #28301C di atas gambar agar teks putih tetap terbaca --}}
-                            <div class="absolute inset-0 bg-[#28301C]/80"></div>
+                            {{-- Backdrop warna #494848 di atas gambar agar teks putih tetap terbaca --}}
+                            <div class="absolute inset-0 bg-[#494848]/80"></div>
                         </div>
                     @endif
 
