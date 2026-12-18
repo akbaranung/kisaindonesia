@@ -492,7 +492,7 @@
                          walaupun teks bab sangat panjang --}}
                     @if ($hasCover)
                         <div aria-hidden="true" style="background-image: url('{{ $chatBgUrl }}');"
-                            class="sticky top-0 w-full h-[100dvh] -mb-[100dvh] shrink-0 bg-cover bg-center bg-no-repeat bg-slate-400 bg-blend-multiply pointer-events-none">
+                            class="sticky top-0 w-full h-[100dvh] -mb-[100dvh] shrink-0 bg-cover bg-center bg-no-repeat bg-slate-450 bg-blend-multiply pointer-events-none">
                         </div>
                     @endif
 
