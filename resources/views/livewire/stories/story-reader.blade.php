@@ -494,7 +494,7 @@
                         <div aria-hidden="true" style="background-image: url('{{ $chatBgUrl }}');"
                             class="sticky top-0 w-full h-[100dvh] -mb-[100dvh] shrink-0 bg-cover bg-center bg-no-repeat pointer-events-none">
                             {{-- Backdrop warna #494848 di atas gambar agar teks putih tetap terbaca --}}
-                            <div class="absolute inset-0 bg-[#494848]/80"></div>
+                            <div class="absolute inset-0 bg-slate/80"></div>
                         </div>
                     @endif
 
