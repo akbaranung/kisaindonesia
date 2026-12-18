@@ -486,7 +486,7 @@
                 {{-- KONTEN REGULAR --}}
                 @php $hasCover = (bool) $chatBgUrl; @endphp
                 <div
-                    class="relative flex-1 flex flex-col w-full rounded-2xl overflow-clip transition-colors shadow-2xs mb-20 min-h-[calc(100dvh-7.5rem)] {{ $hasCover ? 'bg-[#28301C]' : 'bg-white dark:bg-slate-900' }}">
+                    class="relative flex-1 flex flex-col w-full rounded-2xl overflow-clip transition-colors shadow-2xs mb-20 min-h-[calc(100dvh-7.5rem)] {{ $hasCover ? 'bg-[#28301C]/80' : 'bg-white dark:bg-slate-900' }}">
 
                     {{-- Layer background cover: sticky setinggi layar agar gambar tidak melar
                          walaupun teks bab sangat panjang --}}
