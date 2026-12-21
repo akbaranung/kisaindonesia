@@ -1,3 +1,14 @@
+@php
+    // Tampilan baca imersif (gelap, cover di atas) untuk bab regular yang sudah terbuka
+    $immersive = !$isLocked && $chapter->type === 'regular';
+
+    // Background cover chapter (dipakai oleh tipe regular & chat)
+    $chatBgUrl = $chapter->cover_path
+        ? (\Illuminate\Support\Str::startsWith($chapter->cover_path, ['http://', 'https://'])
+            ? $chapter->cover_path
+            : asset('storage/' . $chapter->cover_path))
+        : null;
+@endphp
 <div x-data="{
     copied: false,
     showPicturePreview: false,
@@ -12,6 +23,11 @@
     touchStartY: 0,
     isSwiping: false,
     isAtBottom: false,
+    pageScrolled: false,
+
+    onPageScroll() {
+        this.pageScrolled = window.scrollY > 40;
+    },
 
     init() {
         // Cegah pull-to-refresh browser pada level dokumen
@@ -27,6 +43,7 @@
 
         this.$nextTick(() => {
             this.checkChatScroll();
+            this.onPageScroll();
         });
 
         this.$watch('fontSize', value => {
@@ -187,8 +204,9 @@
         }
     }
 }" @contextmenu.prevent @copy.prevent @cut.prevent @paste.prevent
+    @scroll.window.passive="onPageScroll()"
     style="user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;"
-    class="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col max-w-2xl w-full mx-auto border-x border-slate-100 dark:border-slate-800 shadow-xs relative transition-colors duration-200 overscroll-y-none select-none">
+    class="min-h-screen {{ $immersive ? 'bg-white dark:bg-slate-900 border-slate-100 dark:border-slate-800/80' : 'bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800' }} flex flex-col max-w-2xl w-full mx-auto border-x shadow-xs relative transition-colors duration-200 overscroll-y-none select-none">
 
     {{-- Notification Toast saat Salin Tautan --}}
     <div x-show="copied" x-cloak x-transition:enter="transition ease-out duration-300 transform"
@@ -283,7 +301,10 @@
 
     {{-- HEADER BACA CERITA (Sticky di bagian paling atas) --}}
     <header
-        class="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-100 dark:border-slate-800 py-3.5 flex items-center justify-between gap-2 px-3 sm:px-4 transition-colors shadow-2xs">
+        @if ($immersive) :class="pageScrolled
+                ? 'bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-slate-200 dark:border-slate-800/80 shadow-md'
+                : 'bg-transparent border-transparent {{ $chatBgUrl ? 'is-over-cover' : '' }}'" @endif
+        class="sticky top-0 z-40 border-b py-3.5 flex items-center justify-between gap-2 px-3 sm:px-4 transition-colors duration-300 {{ $immersive ? 'reader-header-immersive' : 'bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-slate-100 dark:border-slate-800 shadow-2xs' }}">
         <a href="/stories/{{ $story->slug }}" wire:navigate
             class="p-2 -ml-1 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 transition rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -291,7 +312,8 @@
             </svg>
         </a>
 
-        <div class="flex-1 min-w-0 text-center">
+        <div class="flex-1 min-w-0 text-center transition-opacity duration-300"
+            @if ($immersive) :class="pageScrolled ? 'opacity-100' : 'opacity-0'" @endif>
             <h1 class="text-xs font-black text-slate-900 dark:text-slate-100 truncate tracking-tight">
                 {{ $story->title }}
             </h1>
@@ -473,109 +495,103 @@
             </div>
         @else
             {{-- KONTEN TERBUKA --}}
-            @php
-                // Background cover chapter (dipakai oleh tipe regular & chat)
-                $chatBgUrl = $chapter->cover_path
-                    ? (\Illuminate\Support\Str::startsWith($chapter->cover_path, ['http://', 'https://'])
-                        ? $chapter->cover_path
-                        : asset('storage/' . $chapter->cover_path))
-                    : null;
-            @endphp
 
             @if ($chapter->type === 'regular')
-                {{-- KONTEN REGULAR --}}
-                @php $hasCover = (bool) $chatBgUrl; @endphp
-                <div
-                    class="relative flex-1 flex flex-col w-full rounded-2xl overflow-clip transition-colors shadow-2xs mb-20 min-h-[calc(100dvh-7.5rem)] {{ $hasCover ? 'bg-slate-900' : 'bg-white dark:bg-slate-900' }}">
+                {{-- KONTEN REGULAR (tampilan imersif) --}}
 
-                    {{-- Layer background cover: sticky setinggi layar agar gambar tidak melar
-                         walaupun teks bab sangat panjang --}}
-                    @if ($hasCover)
-                        <div aria-hidden="true" style="background-image: url('{{ $chatBgUrl }}');"
-                            class="sticky top-0 w-full h-[100dvh] -mb-[100dvh] shrink-0 bg-cover bg-center bg-no-repeat bg-slate-600 bg-blend-multiply pointer-events-none">
+                {{-- Hero cover: menempel di atas halaman (di belakang header), memudar ke latar gelap --}}
+                <div aria-hidden="true"
+                    class="absolute inset-x-0 top-0 h-[70vh] max-h-[640px] overflow-hidden pointer-events-none z-0">
+                    @if ($chatBgUrl)
+                        <img src="{{ $chatBgUrl }}" alt="" oncontextmenu="return false;"
+                            ondragstart="return false;"
+                            class="w-full h-full object-cover object-top scale-105 blur-[2px] opacity-80">
+                    @else
+                        <div
+                            class="w-full h-full bg-gradient-to-br from-brand-100/70 via-white to-white dark:from-brand-900/50 dark:via-slate-900 dark:to-slate-900">
                         </div>
                     @endif
-
                     <div
-                        class="relative p-4 sm:p-6 md:p-8 pb-10 flex-1 flex flex-col w-full {{ $hasCover ? '[text-shadow:0_1px_3px_rgb(0_0_0/0.7)]' : '' }}">
+                        class="absolute inset-0 bg-gradient-to-b from-black/30 via-white/80 to-white dark:from-black/40 dark:via-slate-900/70 dark:to-slate-900">
+                    </div>
+                </div>
 
-                        {{-- Header Judul Bab di Konten Bacaan --}}
+                <div
+                    class="relative z-10 flex-1 flex flex-col w-full px-3 sm:px-5 pt-[14vh] pb-10 mb-20 text-slate-900 dark:text-white">
+
+                    {{-- Judul --}}
+                    <p
+                        class="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-600 dark:text-white/80 truncate">
+                        {{ $story->title }}
+                    </p>
+                    <h2
+                        class="mt-2 font-serif text-3xl sm:text-4xl font-bold leading-tight text-slate-900 dark:text-white [text-shadow:0_1px_8px_rgb(255_255_255/0.6)] dark:[text-shadow:0_2px_8px_rgb(0_0_0/0.5)]">
+                        Bab {{ $chapter->order_number }}: {{ $chapter->title }}
+                    </h2>
+
+                    @if ($chapter->word_count)
+                        <p class="mt-3 text-xs text-slate-500 dark:text-white/70 font-medium flex items-center gap-2">
+                            <i class="fa-regular fa-clock"></i>
+                            <span>± {{ max(1, ceil($chapter->word_count / 150)) }} menit baca</span>
+                            <span>•</span>
+                            <span>{{ number_format($chapter->word_count) }} kata</span>
+                        </p>
+                    @endif
+
+                    {{-- Isi bab --}}
+                    <div x-ref="regularBody" :class="fontSize"
+                        class="mt-8 prose prose-slate dark:prose-invert max-w-none text-slate-800 dark:text-white/85 leading-relaxed md:leading-loose prose-p:text-[inherit] prose-p:my-4 prose-headings:font-bold prose-headings:text-slate-900 dark:prose-headings:text-white prose-strong:text-slate-900 dark:prose-strong:text-white prose-em:text-slate-800 dark:prose-em:text-white/90 prose-blockquote:border-slate-300 dark:prose-blockquote:border-white/20 prose-blockquote:text-slate-600 dark:prose-blockquote:text-white/75 prose-a:text-brand-600 dark:prose-a:text-brand-300 prose-ul:list-disc prose-ol:list-decimal prose-li:my-1 break-words text-justify transition-all duration-150">
+                        {!! $regularContent !!}
+                    </div>
+
+                    {{-- Navigasi Bab Sebelumnya & Berikutnya --}}
+                    <div
+                        class="flex items-center justify-between mt-12 pt-6 border-t border-slate-200 dark:border-white/10 gap-3">
+                        @if ($prevSlug)
+                            <a href="{{ route('stories.chapter.read', [$story->slug, $prevSlug]) }}" wire:navigate
+                                class="flex-1 max-w-[170px] p-2.5 px-4 bg-slate-900/5 hover:bg-slate-900/10 text-slate-700 dark:bg-white/10 dark:hover:bg-white/15 dark:text-white text-xs font-bold rounded-xl transition text-center flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-arrow-left text-[10px]"></i>
+                                <span>Bab Sebelumnya</span>
+                            </a>
+                        @else
+                            <div></div>
+                        @endif
+
+                        @if ($nextSlug)
+                            <a href="{{ route('stories.chapter.read', [$story->slug, $nextSlug]) }}" wire:navigate
+                                class="flex-1 max-w-[170px] p-2.5 px-4 bg-brand-500 hover:bg-brand-400 text-slate-950 text-xs font-black rounded-xl shadow-xs transition text-center flex items-center justify-center gap-1.5 active:scale-95">
+                                <span>Bab Berikutnya</span>
+                                <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                            </a>
+                        @endif
+                    </div>
+
+                    {{-- Area Komentar (panel sendiri agar komponen komentar tetap terbaca) --}}
+                    <div x-ref="commentSection"
+                        class="mt-8 p-4 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-2xl shadow-md">
                         <div
-                            class="mb-6 pb-4 border-b {{ $hasCover ? 'border-white/20' : 'border-slate-100 dark:border-slate-800' }}">
-                            <span
-                                class="text-[11px] font-black tracking-wider uppercase {{ $hasCover ? 'text-brand-300' : 'text-brand-600 dark:text-brand-400' }}">
-                                Bab {{ $chapter->order_number }}
-                            </span>
-                            <h2
-                                class="text-base sm:text-xl font-black mt-1 leading-snug {{ $hasCover ? 'text-white' : 'text-slate-900 dark:text-slate-100' }}">
-                                {{ $chapter->title }}
-                            </h2>
-                            @if ($chapter->word_count)
-                                <p
-                                    class="text-[11px] {{ $hasCover ? 'text-slate-200' : 'text-slate-400 dark:text-slate-500' }} font-medium mt-1 flex items-center gap-2">
-                                    <span><i class="fa-regular fa-clock mr-1"></i> ±
-                                        {{ max(1, ceil($chapter->word_count / 150)) }} menit baca</span>
-                                    <span>•</span>
-                                    <span>{{ number_format($chapter->word_count) }} kata</span>
-                                </p>
-                            @endif
-                        </div>
-
-                        {{-- Konten Teks Novel / Puisi --}}
-                        <div :class="fontSize"
-                            class="prose prose-slate max-w-none leading-relaxed md:leading-loose prose-p:text-[inherit] prose-p:my-5 prose-headings:font-black prose-strong:font-black {{ $hasCover ? 'prose-invert text-white prose-headings:text-white prose-strong:text-white' : 'dark:prose-invert text-slate-800 dark:text-slate-200 prose-headings:text-slate-900 dark:prose-headings:text-slate-100 prose-strong:text-slate-900 dark:prose-strong:text-white' }} prose-ul:list-disc prose-ol:list-decimal prose-li:my-1 break-words transition-all duration-150 text-justify">
-                            {!! $regularContent !!}
-                        </div>
-
-                        {{-- Navigasi Bab Sebelumnya & Berikutnya --}}
-                        <div
-                            class="flex items-center justify-between mt-12 pt-6 border-t {{ $hasCover ? 'border-white/20' : 'border-slate-100 dark:border-slate-800' }} gap-3 [text-shadow:none]">
-                            @if ($prevSlug)
-                                <a href="{{ route('stories.chapter.read', [$story->slug, $prevSlug]) }}" wire:navigate
-                                    class="flex-1 max-w-[170px] p-2.5 px-4 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold rounded-xl transition text-center flex items-center justify-center gap-1.5">
-                                    <i class="fa-solid fa-arrow-left text-[10px]"></i>
-                                    <span>Bab Sebelumnya</span>
-                                </a>
-                            @else
-                                <div></div>
-                            @endif
-
-                            @if ($nextSlug)
-                                <a href="{{ route('stories.chapter.read', [$story->slug, $nextSlug]) }}" wire:navigate
-                                    class="flex-1 max-w-[170px] p-2.5 px-4 bg-slate-900 dark:bg-brand-600 hover:bg-slate-800 dark:hover:bg-brand-500 text-white text-xs font-black rounded-xl shadow-xs transition text-center flex items-center justify-center gap-1.5 active:scale-95">
-                                    <span>Bab Berikutnya</span>
-                                    <i class="fa-solid fa-arrow-right text-[10px]"></i>
-                                </a>
-                            @endif
-                        </div>
-
-                        {{-- Area Komentar dengan x-ref agar shortcut header berfungsi --}}
-                        <div x-ref="commentSection"
-                            class="mt-8 {{ $hasCover ? 'p-4 bg-white dark:bg-slate-900 rounded-2xl shadow-md [text-shadow:none]' : 'pt-6 border-t border-slate-100 dark:border-slate-800' }}">
-                            <div
-                                class="flex items-center justify-between gap-3 pb-3.5 mb-3.5 border-b border-slate-100 dark:border-slate-800">
-                                <div class="flex items-center gap-2">
-                                    <i class="fa-regular fa-comments text-brand-500 text-base"></i>
-                                    <span class="text-xs font-black text-slate-900 dark:text-slate-100">Komentar
-                                        Pembaca</span>
-                                    @php $regCCount = $chapter->comments()->count(); @endphp
-                                    @if ($regCCount > 0)
-                                        <span
-                                            class="px-2 py-0.5 text-[10px] font-bold bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 rounded-full">
-                                            {{ $regCCount }}
-                                        </span>
-                                    @endif
-                                </div>
-
-                                <button type="button" @click="scrollToTop()"
-                                    class="px-3 py-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition flex items-center gap-1.5 active:scale-95">
-                                    <i class="fa-solid fa-arrow-up text-[10px]"></i>
-                                    <span>Ke Atas</span>
-                                </button>
+                            class="flex items-center justify-between gap-3 pb-3.5 mb-3.5 border-b border-slate-100 dark:border-slate-800">
+                            <div class="flex items-center gap-2">
+                                <i class="fa-regular fa-comments text-brand-500 text-base"></i>
+                                <span class="text-xs font-black text-slate-900 dark:text-slate-100">Komentar
+                                    Pembaca</span>
+                                @php $regCCount = $chapter->comments()->count(); @endphp
+                                @if ($regCCount > 0)
+                                    <span
+                                        class="px-2 py-0.5 text-[10px] font-bold bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 rounded-full">
+                                        {{ $regCCount }}
+                                    </span>
+                                @endif
                             </div>
 
-                            <livewire:story.chapter.chapter-comments :chapter="$chapter" />
+                            <button type="button" @click="scrollToTop()"
+                                class="px-3 py-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition flex items-center gap-1.5 active:scale-95">
+                                <i class="fa-solid fa-arrow-up text-[10px]"></i>
+                                <span>Ke Atas</span>
+                            </button>
                         </div>
+
+                        <livewire:story.chapter.chapter-comments :chapter="$chapter" />
                     </div>
                 </div>
             @else
@@ -835,5 +851,61 @@
         user-select: none !important;
         -webkit-touch-callout: none !important;
         -webkit-user-drag: none !important;
+    }
+
+    /* Header di tampilan baca imersif.
+       Terang: ikon gelap. Gelap: ikon putih.
+       Saat header transparan di atas cover (.is-over-cover): ikon putih di kedua mode.
+       Item di dalam dropdown ukuran font tidak ikut berubah. */
+    .reader-header-immersive>a,
+    .reader-header-immersive>div>button,
+    .reader-header-immersive>div>div>button {
+        color: rgb(51 65 85) !important;
+    }
+
+    .reader-header-immersive>a:hover,
+    .reader-header-immersive>div>button:hover,
+    .reader-header-immersive>div>div>button:hover {
+        background-color: rgb(15 23 42 / 0.06) !important;
+    }
+
+    .reader-header-immersive h1 {
+        color: rgb(15 23 42) !important;
+    }
+
+    .reader-header-immersive h1+p {
+        color: rgb(100 116 139) !important;
+    }
+
+    .dark .reader-header-immersive>a,
+    .dark .reader-header-immersive>div>button,
+    .dark .reader-header-immersive>div>div>button,
+    .reader-header-immersive.is-over-cover>a,
+    .reader-header-immersive.is-over-cover>div>button,
+    .reader-header-immersive.is-over-cover>div>div>button {
+        color: rgb(255 255 255 / 0.9) !important;
+    }
+
+    .reader-header-immersive.is-over-cover>a,
+    .reader-header-immersive.is-over-cover>div>button,
+    .reader-header-immersive.is-over-cover>div>div>button {
+        filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.5));
+    }
+
+    .dark .reader-header-immersive>a:hover,
+    .dark .reader-header-immersive>div>button:hover,
+    .dark .reader-header-immersive>div>div>button:hover,
+    .reader-header-immersive.is-over-cover>a:hover,
+    .reader-header-immersive.is-over-cover>div>button:hover,
+    .reader-header-immersive.is-over-cover>div>div>button:hover {
+        background-color: rgb(255 255 255 / 0.1) !important;
+    }
+
+    .dark .reader-header-immersive h1 {
+        color: #fff !important;
+    }
+
+    .dark .reader-header-immersive h1+p {
+        color: rgb(255 255 255 / 0.6) !important;
     }
 </style>
