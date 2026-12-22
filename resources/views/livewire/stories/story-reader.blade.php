@@ -24,9 +24,21 @@
     isSwiping: false,
     isAtBottom: false,
     pageScrolled: false,
+    readProgress: 0,
 
     onPageScroll() {
         this.pageScrolled = window.scrollY > 40;
+        this.updateReadProgress();
+    },
+
+    // Persentase isi bab yang sudah terlewati di layar
+    updateReadProgress() {
+        const body = this.$refs.regularBody;
+        if (!body) return;
+        const rect = body.getBoundingClientRect();
+        if (rect.height <= 0) return;
+        const read = window.innerHeight - rect.top;
+        this.readProgress = Math.max(0, Math.min(100, Math.round(read / rect.height * 100)));
     },
 
     init() {
@@ -48,6 +60,7 @@
 
         this.$watch('fontSize', value => {
             localStorage.setItem('reader_font_size', value);
+            this.$nextTick(() => this.updateReadProgress());
         });
 
         this.$watch('visibleCount', value => {
@@ -86,7 +99,12 @@
         this.$nextTick(() => {
             const commentEl = this.$refs.commentSection;
             if (commentEl) {
-                const headerOffset = 65;
+                let headerOffset = 65;
+                const hero = this.$refs.readerHero;
+                if (hero) {
+                    // Tinggi bagian hero yang tetap terlihat saat menempel
+                    headerOffset = hero.offsetHeight + parseFloat(getComputedStyle(hero).top || 0) + 8;
+                }
                 const elementPosition = commentEl.getBoundingClientRect().top;
                 const offsetPosition = elementPosition + window.pageYOffset - headerOffset;
                 window.scrollTo({
@@ -204,7 +222,7 @@
         }
     }
 }" @contextmenu.prevent @copy.prevent @cut.prevent @paste.prevent
-    @scroll.window.passive="onPageScroll()"
+    @scroll.window.passive="onPageScroll()" @resize.window="updateReadProgress()"
     style="user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;"
     class="min-h-screen {{ $immersive ? 'bg-white dark:bg-slate-900 border-slate-100 dark:border-slate-800/80' : 'bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800' }} flex flex-col max-w-2xl w-full mx-auto border-x shadow-xs relative transition-colors duration-200 overscroll-y-none select-none">
 
@@ -301,10 +319,7 @@
 
     {{-- HEADER BACA CERITA (Sticky di bagian paling atas) --}}
     <header
-        @if ($immersive) :class="pageScrolled
-                ? 'bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-slate-200 dark:border-slate-800/80 shadow-md'
-                : 'bg-transparent border-transparent {{ $chatBgUrl ? 'is-over-cover' : '' }}'" @endif
-        class="sticky top-0 z-40 border-b py-3.5 flex items-center justify-between gap-2 px-3 sm:px-4 transition-colors duration-300 {{ $immersive ? 'reader-header-immersive' : 'bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-slate-100 dark:border-slate-800 shadow-2xs' }}">
+        class="sticky top-0 z-40 border-b py-3.5 flex items-center justify-between gap-2 px-3 sm:px-4 transition-colors duration-300 {{ $immersive ? 'reader-header-immersive bg-transparent border-transparent ' . ($chatBgUrl ? 'is-over-cover' : '') : 'bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-slate-100 dark:border-slate-800 shadow-2xs' }}">
         <a href="/stories/{{ $story->slug }}" wire:navigate
             class="p-2 -ml-1 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 transition rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -313,7 +328,7 @@
         </a>
 
         <div class="flex-1 min-w-0 text-center transition-opacity duration-300"
-            @if ($immersive) :class="pageScrolled ? 'opacity-100' : 'opacity-0'" @endif>
+            @if ($immersive) style="opacity: 0" aria-hidden="true" @endif>
             <h1 class="text-xs font-black text-slate-900 dark:text-slate-100 truncate tracking-tight">
                 {{ $story->title }}
             </h1>
@@ -499,48 +514,68 @@
             @if ($chapter->type === 'regular')
                 {{-- KONTEN REGULAR (tampilan imersif) --}}
 
-                {{-- Hero cover: menempel di atas halaman (di belakang header), memudar ke latar gelap --}}
-                <div aria-hidden="true"
-                    class="absolute inset-x-0 top-0 h-[70vh] max-h-[640px] overflow-hidden pointer-events-none z-0">
-                    @if ($chatBgUrl)
-                        <img src="{{ $chatBgUrl }}" alt="" oncontextmenu="return false;"
-                            ondragstart="return false;"
-                            class="w-full h-full object-cover object-top scale-105 blur-[2px] opacity-80">
-                    @else
+                {{-- HERO STICKY: cover + judul + progress, menempel utuh di atas (top-0) saat discroll.
+                     -mt-16 menarik hero ke belakang header agar cover mulai dari atas layar. --}}
+                <div x-ref="readerHero" class="sticky top-0 z-20 -mt-16 bg-white dark:bg-slate-900">
+                    <div aria-hidden="true" class="absolute inset-0 overflow-hidden pointer-events-none">
+                        @if ($chatBgUrl)
+                            <img src="{{ $chatBgUrl }}" alt="" oncontextmenu="return false;"
+                                ondragstart="return false;"
+                                class="w-full h-full object-cover object-top scale-105 blur-[2px] opacity-80">
+                        @else
+                            <div
+                                class="w-full h-full bg-gradient-to-br from-brand-100/70 via-white to-white dark:from-brand-900/50 dark:via-slate-900 dark:to-slate-900">
+                            </div>
+                        @endif
                         <div
-                            class="w-full h-full bg-gradient-to-br from-brand-100/70 via-white to-white dark:from-brand-900/50 dark:via-slate-900 dark:to-slate-900">
+                            class="absolute inset-0 bg-gradient-to-b from-black/30 via-white/80 to-white dark:from-black/40 dark:via-slate-900/70 dark:to-slate-900">
                         </div>
-                    @endif
-                    <div
-                        class="absolute inset-0 bg-gradient-to-b from-black/30 via-white/80 to-white dark:from-black/40 dark:via-slate-900/70 dark:to-slate-900">
+                    </div>
+
+                    <div class="relative px-3 sm:px-5 pt-[calc(4rem+14vh)] pb-4 text-slate-900 dark:text-white">
+                        <p
+                            class="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-600 dark:text-white/80 truncate">
+                            {{ $story->title }}
+                        </p>
+                        <h2
+                            class="mt-2 font-serif text-[26px] sm:text-4xl font-bold leading-tight text-slate-900 dark:text-white [text-shadow:0_1px_8px_rgb(255_255_255/0.6)] dark:[text-shadow:0_2px_8px_rgb(0_0_0/0.5)]">
+                            Bab {{ $chapter->order_number }}: {{ $chapter->title }}
+                        </h2>
+
+                        @if ($chapter->word_count)
+                            <p
+                                class="mt-2 text-xs text-slate-500 dark:text-white/70 font-medium flex items-center gap-2">
+                                <i class="fa-regular fa-clock"></i>
+                                <span>± {{ max(1, ceil($chapter->word_count / 150)) }} menit baca</span>
+                                <span>•</span>
+                                <span>{{ number_format($chapter->word_count) }} kata</span>
+                            </p>
+                        @endif
+
+                        {{-- Progress baca --}}
+                        <div class="mt-3 flex items-center gap-3">
+                            <div class="flex-1 h-1 rounded-full bg-slate-900/10 dark:bg-white/15 overflow-hidden">
+                                <div class="h-full rounded-full bg-brand-500 dark:bg-brand-400 transition-[width] duration-200"
+                                    :style="`width: ${readProgress}%`" style="width: 0%"></div>
+                            </div>
+                            <span
+                                class="w-9 text-right text-[11px] font-semibold text-slate-500 dark:text-white/70 tabular-nums"
+                                x-text="readProgress + '%'">0%</span>
+                        </div>
+                    </div>
+
+                    {{-- Fade halus di bawah hero agar teks yang lewat di bawahnya tidak terpotong tajam --}}
+                    <div aria-hidden="true"
+                        class="absolute inset-x-0 top-full h-6 bg-gradient-to-b from-white dark:from-slate-900 to-transparent pointer-events-none">
                     </div>
                 </div>
 
                 <div
-                    class="relative z-10 flex-1 flex flex-col w-full px-3 sm:px-5 pt-[14vh] pb-10 mb-20 text-slate-900 dark:text-white">
-
-                    {{-- Judul --}}
-                    <p
-                        class="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-600 dark:text-white/80 truncate">
-                        {{ $story->title }}
-                    </p>
-                    <h2
-                        class="mt-2 font-serif text-3xl sm:text-4xl font-bold leading-tight text-slate-900 dark:text-white [text-shadow:0_1px_8px_rgb(255_255_255/0.6)] dark:[text-shadow:0_2px_8px_rgb(0_0_0/0.5)]">
-                        Bab {{ $chapter->order_number }}: {{ $chapter->title }}
-                    </h2>
-
-                    @if ($chapter->word_count)
-                        <p class="mt-3 text-xs text-slate-500 dark:text-white/70 font-medium flex items-center gap-2">
-                            <i class="fa-regular fa-clock"></i>
-                            <span>± {{ max(1, ceil($chapter->word_count / 150)) }} menit baca</span>
-                            <span>•</span>
-                            <span>{{ number_format($chapter->word_count) }} kata</span>
-                        </p>
-                    @endif
+                    class="relative z-10 flex-1 flex flex-col w-full px-3 sm:px-5 pt-4 pb-10 mb-6 text-slate-900 dark:text-white">
 
                     {{-- Isi bab --}}
                     <div x-ref="regularBody" :class="fontSize"
-                        class="mt-8 prose prose-slate dark:prose-invert max-w-none text-slate-800 dark:text-white/85 leading-relaxed md:leading-loose prose-p:text-[inherit] prose-p:my-4 prose-headings:font-bold prose-headings:text-slate-900 dark:prose-headings:text-white prose-strong:text-slate-900 dark:prose-strong:text-white prose-em:text-slate-800 dark:prose-em:text-white/90 prose-blockquote:border-slate-300 dark:prose-blockquote:border-white/20 prose-blockquote:text-slate-600 dark:prose-blockquote:text-white/75 prose-a:text-brand-600 dark:prose-a:text-brand-300 prose-ul:list-disc prose-ol:list-decimal prose-li:my-1 break-words text-justify transition-all duration-150">
+                        class="[&>*:first-child]:mt-0 prose prose-slate dark:prose-invert max-w-none text-slate-800 dark:text-white/85 leading-relaxed md:leading-loose prose-p:text-[inherit] prose-p:my-4 prose-headings:font-bold prose-headings:text-slate-900 dark:prose-headings:text-white prose-strong:text-slate-900 dark:prose-strong:text-white prose-em:text-slate-800 dark:prose-em:text-white/90 prose-blockquote:border-slate-300 dark:prose-blockquote:border-white/20 prose-blockquote:text-slate-600 dark:prose-blockquote:text-white/75 prose-a:text-brand-600 dark:prose-a:text-brand-300 prose-ul:list-disc prose-ol:list-decimal prose-li:my-1 break-words text-justify transition-all duration-150">
                         {!! $regularContent !!}
                     </div>
 
@@ -787,7 +822,7 @@
 
                     {{-- Area Komentar & Navigasi Bab --}}
                     <div x-ref="commentSection" x-cloak @click.stop
-                        class="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-2xs mb-20 -mt-1 sm:mt-0 transition-colors">
+                        class="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-2xs mb-6 -mt-1 sm:mt-0 transition-colors">
 
                         {{-- Header Komentar & Tombol Kembali ke Chat --}}
                         <div
