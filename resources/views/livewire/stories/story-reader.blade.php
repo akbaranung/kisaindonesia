@@ -516,7 +516,7 @@
 
                 {{-- HERO STICKY: cover + judul + progress, menempel utuh di atas (top-0) saat discroll.
                      -mt-16 menarik hero ke belakang header agar cover mulai dari atas layar. --}}
-                <div x-ref="readerHero" class="sticky top-0 z-20 -mt-16 bg-white dark:bg-slate-900">
+                <div x-ref="readerHero" class="sticky top-[-14vh] z-20 -mt-16 bg-white dark:bg-slate-900">
                     <div aria-hidden="true" class="absolute inset-0 overflow-hidden pointer-events-none">
                         @if ($chatBgUrl)
                             <img src="{{ $chatBgUrl }}" alt="" oncontextmenu="return false;"
